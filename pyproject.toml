@@ -1,0 +1,22 @@
+[project]
+name = "camera-tricks"
+version = "0.1.0"
+description = "OpenCV focus-sweep capture and depth from focus desktop app"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "Pillow>=10,<13"]
+
+[project.optional-dependencies]
+build = ["pyinstaller>=6,<7"]
+
+[project.scripts]
+camera-tricks = "focusdepth.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["focusdepth*"]
+
+[tool.setuptools.package-data]
+focusdepth = ["assets/*.html", "assets/vendor/*.js", "assets/vendor/*.txt"]

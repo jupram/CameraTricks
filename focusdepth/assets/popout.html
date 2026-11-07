@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CameraTricks · Pop-out studio</title>
+<style>
+:root{color-scheme:dark;font-family:Segoe UI,system-ui,sans-serif;color:#e9f1fa;background:#090e16}*{box-sizing:border-box}body{margin:0;overflow:hidden}header{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 30px;border-bottom:1px solid #263043;background:#101823}h1{font-size:21px;margin:0;letter-spacing:-.5px}header span{color:#62d9bd;font-size:12px;letter-spacing:2px;text-transform:uppercase}main{display:grid;grid-template-columns:280px 1fr;height:calc(100dvh - 76px)}aside{padding:25px 23px;background:#101823;border-right:1px solid #263043;overflow:auto}h2{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:#62d9bd;margin:0 0 22px}label{display:block;font-size:13px;margin:22px 0 7px}output{float:right;color:#62d9bd;font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:#62d9bd}select,button{font:inherit;color:#e9f1fa;border:1px solid #344159;background:#1b2737;border-radius:8px;padding:10px;width:100%}button{cursor:pointer;margin:8px 0}button:hover{border-color:#62d9bd}button.primary{background:#62d9bd;color:#10251f;border:0;font-weight:600}.row{display:flex;gap:8px}.row button{width:50%}.check{display:flex;align-items:center;gap:9px;font-size:13px;margin:16px 0}.check input{accent-color:#62d9bd}p{color:#95a6ba;font-size:12px;line-height:1.65}.note{margin-top:22px;border-top:1px solid #263043;padding-top:17px}.stage{position:relative;min-width:0;background:radial-gradient(ellipse at 50% 42%,#243047 0%,#111926 48%,#080d15 95%)}canvas{display:block;width:100%;height:100%;touch-action:none}.hint{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);font-size:12px;color:#bacbdd;background:#111b29d9;padding:11px 18px;border:1px solid #344159;border-radius:25px;white-space:nowrap;pointer-events:none}.badge{position:absolute;top:24px;left:26px;color:#a9bbce;font-size:12px;letter-spacing:1px}.error{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:40px;background:#101823;white-space:pre-wrap}.error.show{display:flex}#status{min-height:35px}a{color:#62d9bd}@media(max-width:700px){header{padding:0 16px}header span{display:none}main{grid-template-columns:220px 1fr}aside{padding:20px 15px}.hint{white-space:normal;width:85%;text-align:center}}
+</style>
+<!-- __THREE_LICENSE__ -->
+<script type="importmap">__IMPORT_MAP__</script>
+</head><body>
+<header><h1>CameraTricks <span style="margin-left:16px">Pop-out studio</span></h1><span>Photo → depth → dimension</span></header>
+<main><aside>
+<h2>Shape the picture</h2>
+<label for="style">Rendering style</label><select id="style"><option value="layers">Layered pop-out</option><option value="relief">Smooth photo relief</option></select>
+<label for="lift">Foreground lift <output id="liftValue">0.55</output></label><input id="lift" type="range" min="0" max="1.1" step="0.01" value="0.55">
+<label for="push">Background push <output id="pushValue">0.35</output></label><input id="push" type="range" min="0" max="0.9" step="0.01" value="0.35">
+<label for="dim">Background brightness <output id="dimValue">85%</output></label><input id="dim" type="range" min="0.35" max="1" step="0.01" value="0.85">
+<label for="texture">Display</label><select id="texture"><option value="photo">All-in-focus photo</option><option value="selection">Selected foreground</option><option value="depth">Depth colors</option></select>
+<label class="check"><input id="animate" type="checkbox"> Gentle sway</label><label class="check"><input id="wire" type="checkbox"> Show mesh</label>
+<div class="row"><button id="reset">Reset view</button><button id="flat">Flat / 3D</button></div><button id="save" class="primary">Save this angle as PNG</button>
+<p id="status">Preparing your picture…</p>
+<p class="note">Texture uses the sharp focus-stack composite. In region mode, each reliable patch comes from its sharpest frame. Selected foreground and filled pinholes move forward together.</p>
+<p>This is an artistic 2.5D effect. Hidden background is inferred. Focus coordinates do not establish physical distance.</p>
+<p>The viewer works offline. Photos and geometry stay on this computer.</p>
+</aside><section class="stage" id="stage"><div class="badge">DRAG TO EXPLORE THE DEPTH</div><div class="hint">Drag to orbit · Scroll to zoom · Double-click to reset</div><div class="error" id="error"></div></section></main>
+<script id="scene-data" type="application/json">__SCENE_DATA__</script>
+<script>
+window.addEventListener('error', event => {const e=document.getElementById('error');e.classList.add('show');e.textContent='The 3D view could not start.\n'+event.message;document.body.dataset.viewerError=event.message;});
+window.addEventListener('unhandledrejection', event => {const e=document.getElementById('error');e.classList.add('show');e.textContent='The 3D view could not start.\n'+String(event.reason);document.body.dataset.viewerError=String(event.reason);});
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three-orbit';
+const data=JSON.parse(document.getElementById('scene-data').textContent);
+const $=id=>document.getElementById(id),stage=$('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(38,1,0.05,100);
+camera.position.set(.65,.22,6.3);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.08;controls.enablePan=false;controls.minDistance=3;controls.maxDistance=12;controls.minPolarAngle=Math.PI*.23;controls.maxPolarAngle=Math.PI*.77;controls.minAzimuthAngle=-Math.PI*.35;controls.maxAzimuthAngle=Math.PI*.35;
+const group=new THREE.Group();scene.add(group);
+const width=4,height=width*data.height/data.width;
+const loader=new THREE.TextureLoader();
+const textures={};
+for(const key of ['photo','cutout','background','selection','depth']){textures[key]=await loader.loadAsync(data[key]);textures[key].colorSpace=THREE.SRGBColorSpace;textures[key].anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
+const mat=(map,transparent=false)=>new THREE.MeshBasicMaterial({map,transparent,side:THREE.DoubleSide,alphaTest:transparent ? 0.015 : 0,depthWrite:true});
+const background=new THREE.Mesh(new THREE.PlaneGeometry(width,height),mat(textures.background));group.add(background);
+const foreground=new THREE.Mesh(new THREE.PlaneGeometry(width,height),mat(textures.cutout,true));group.add(foreground);
+const geometry=new THREE.PlaneGeometry(width,height,data.gridWidth-1,data.gridHeight-1);
+const relief=new THREE.Mesh(geometry,mat(textures.photo));group.add(relief);
+const flatPhoto=new THREE.Mesh(new THREE.PlaneGeometry(width,height),mat(textures.photo));group.add(flatPhoto);flatPhoto.visible=false;
+const frame=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(width+.035,height+.035)),new THREE.LineBasicMaterial({color:0x8bdccc,transparent:true,opacity:.58}));group.add(frame);
+const backing=new THREE.Mesh(new THREE.PlaneGeometry(width+.1,height+.1),new THREE.MeshBasicMaterial({color:0x070b11,side:THREE.DoubleSide}));group.add(backing);
+let flat=false;
+function update(){const lift=+$('lift').value,push=+$('push').value,dim=+$('dim').value,style=$('style').value,texture=$('texture').value,wire=$('wire').checked;
+$('liftValue').textContent=lift.toFixed(2);$('pushValue').textContent=push.toFixed(2);$('dimValue').textContent=Math.round(dim*100)+'%';
+foreground.position.z=lift;background.position.z=-push;backing.position.z=-push-.025;background.material.color.setScalar(dim);
+const pos=geometry.attributes.position;for(let i=0;i<pos.count;i++){const f=data.relief[i];pos.setZ(i,lift*f-push*(1-f));}pos.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere();
+relief.material.map=textures[texture];relief.material.needsUpdate=true;relief.material.wireframe=wire;
+background.visible=!flat&&style==='layers';foreground.visible=!flat&&style==='layers';relief.visible=!flat&&style==='relief';flatPhoto.visible=flat;frame.visible=!flat;backing.visible=!flat;
+if(style==='layers'&&(texture!=='photo'||wire)&&!flat){foreground.visible=false;background.visible=false;relief.visible=true;}
+$('status').textContent=`${data.regions} large region${data.regions===1?'':'s'} · ${(data.selectedFraction*100).toFixed(1)}% foreground${flat?' · flat photo':''}`;
+}
+for(const id of ['lift','push','dim','style','texture','wire'])$(id).addEventListener('input',update);
+function reset(){camera.position.set(.65,.22,6.3);controls.target.set(0,0,0);group.rotation.set(0,0,0);controls.update();}
+$('reset').onclick=reset;renderer.domElement.ondblclick=reset;
+$('flat').onclick=()=>{flat=!flat;update();};
+$('save').onclick=()=>{renderer.render(scene,camera);const a=document.createElement('a');a.download='CameraTricks-popout.png';a.href=renderer.domElement.toDataURL('image/png');a.click();};
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(stage);resize();update();
+let frames=0;renderer.setAnimationLoop(time=>{if($('animate').checked){group.rotation.y=Math.sin(time*.0005)*.09;group.rotation.x=Math.sin(time*.00035)*.025;}else if(Math.abs(group.rotation.y)+Math.abs(group.rotation.x)>.001){group.rotation.y*=.92;group.rotation.x*=.92;}controls.update();renderer.render(scene,camera);frames++;if(frames===3){document.body.dataset.viewerReady='true';window.cameraTricksViewer={renderer,scene,camera,controls,data,update};}});
+</script></body></html>
